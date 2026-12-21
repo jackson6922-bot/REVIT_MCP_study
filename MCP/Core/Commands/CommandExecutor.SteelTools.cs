@@ -213,12 +213,15 @@ namespace RevitMCP.Core
             return new { Success = true, dryRun, warnings = fp.Warnings, connection = DescribeConnection(doc, hh, true) };
         }
 
-        /// <summary>{id, sets:[{sub: index, param: id, value, kind:int|double|string|id}]}</summary>
+        /// <summary>{id, sets:[{sub: index, param: id, value, kind:int|double|string|id}], dryRun}；dryRun 預設 true，只試跑後回滾。</summary>
         static object SetSubParams(Document doc, JObject p)
         {
             var h = doc.GetElement(new ElementId((IdType)p["id"].Value<long>())) as StructuralConnectionHandler ?? throw new Exception("不是接頭");
             var subs = h.GetSubelements();
+            // 與其他 op 一致：預設只試跑（套用後讀回結果，再回滾），要寫入必須明確給 dryRun=false
+            bool dryRun = p["dryRun"]?.Value<bool>() ?? true;
             var log = new List<string>();
+            object connection;
             using (var t = new Transaction(doc, "AI: 修改接頭參數"))
             {
                 t.Start();
@@ -234,9 +237,20 @@ namespace RevitMCP.Core
                     sub.SetParameterValue(pid, v);
                     log.Add($"sub{s["sub"]} {ParamName(doc, pid)} = {s["value"]}");
                 }
-                t.Commit();
+                if (dryRun)
+                {
+                    doc.Regenerate();
+                    connection = DescribeConnection(doc, (StructuralConnectionHandler)doc.GetElement(h.Id), true);
+                    t.RollBack();
+                }
+                else
+                {
+                    var st = t.Commit();
+                    if (st != TransactionStatus.Committed) throw new Exception("交易未提交（" + st + "）");
+                    connection = DescribeConnection(doc, (StructuralConnectionHandler)doc.GetElement(h.Id), true);
+                }
             }
-            return new { Success = true, log, connection = DescribeConnection(doc, (StructuralConnectionHandler)doc.GetElement(h.Id), true) };
+            return new { Success = true, dryRun, log, connection };
         }
 
         static object Describe(Document doc, Element e, FilerObject fo)

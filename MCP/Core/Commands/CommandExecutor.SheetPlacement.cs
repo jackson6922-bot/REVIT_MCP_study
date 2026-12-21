@@ -103,7 +103,9 @@ namespace RevitMCP.Core
                             {
                                 if (!Viewport.CanAddViewToSheet(doc, sheet.Id, view.Id))
                                     throw new Exception("此視圖無法放到該圖紙（可能已放在其他圖紙，或視圖類型不支援）");
-                                Viewport vp = Viewport.Create(doc, sheet.Id, view.Id, p);
+                                // 空白視圖時 Viewport.Create 不丟例外，而是回傳 null
+                                Viewport vp = Viewport.Create(doc, sheet.Id, view.Id, p)
+                                    ?? throw new Exception("Revit 未建立視埠：這個視圖可能是空白的（沒有任何可見內容）");
                                 id = vp.Id.GetIdValue(); kind = "Viewport";
                             }
                             ok++;
