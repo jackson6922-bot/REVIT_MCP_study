@@ -631,6 +631,14 @@ namespace RevitMCP.Core
                         result = ExportFamilies(parameters);
                         break;
 
+                    case "edit_titleblock_family":
+                        result = EditTitleBlockFamily(parameters);
+                        break;
+
+                    case "set_grid_view_ends":
+                        result = SetGridViewEnds(parameters);
+                        break;
+
                     case "list_categories":
                         result = ListCategories(parameters);
                         break;
@@ -723,6 +731,118 @@ namespace RevitMCP.Core
                         break;
                     case "get_viewport_map":
                         result = GetViewportMap();
+                        break;
+                    case "edit_floor_shape":
+                        result = EditFloorShape(parameters);
+                        break;
+                    case "get_mep_types":
+                        result = GetMepTypes(parameters);
+                        break;
+                    case "create_mep_curves":
+                        result = CreateMepCurves(parameters);
+                        break;
+                    case "create_box_elements":
+                        result = CreateBoxElements(parameters);
+                        break;
+
+                    case "get_routing_preferences":
+                        result = GetRoutingPreferences(parameters);
+                        break;
+
+                    case "set_routing_preferences":
+                        result = SetRoutingPreferences(parameters);
+                        break;
+
+                    case "change_mep_curve_type":
+                        result = ChangeMepCurveType(parameters);
+                        break;
+
+                    case "connect_mep_fittings":
+                        result = ConnectMepFittings(parameters);
+                        break;
+
+                    case "slope_pipe_networks":
+                        result = SlopePipeNetworks(parameters);
+                        break;
+
+                    case "connect_risers":
+                        result = ConnectRisers(parameters);
+                        break;
+
+                    case "place_on_level_plane":
+                        result = PlaceOnLevelPlane(parameters);
+                        break;
+
+                    case "connect_fixtures":
+                        result = ConnectFixtures(parameters);
+                        break;
+
+                    case "adopt_mep_sizes":
+                        result = AdoptMepSizes(parameters);
+                        break;
+
+                    case "place_views_on_sheets":
+                        result = PlaceViewsOnSheets(parameters);
+                        break;
+                    case "create_sheet_list_schedule":
+                        result = CreateSheetListSchedule(parameters);
+                        break;
+                    case "load_family_file":
+                        result = LoadFamilyFile(parameters);
+                        break;
+                    case "duplicate_family_symbol":
+                        result = DuplicateFamilySymbol(parameters);
+                        break;
+                    case "create_structural_beams":
+                        result = CreateStructuralBeams(parameters);
+                        break;
+                    case "create_floor_with_openings":
+                        result = CreateFloorWithOpenings(parameters);
+                        break;
+                    case "join_geometry_batch":
+                        result = JoinGeometryBatch(parameters);
+                        break;
+                    case "create_ceiling_plans":
+                        result = CreateCeilingPlans(parameters);
+                        break;
+                    case "modify_schedule_definition":
+                        result = ModifyScheduleDefinition(parameters);
+                        break;
+                    case "subtract_floors":
+                        result = SubtractFloors(parameters);
+                        break;
+                    case "get_floor_loops":
+                        result = GetFloorLoops(parameters);
+                        break;
+                    case "build_graded_floors":
+                        result = BuildGradedFloors(parameters);
+                        break;
+                    case "get_toposolid_mesh":
+                        result = GetToposolidMesh(parameters);
+                        break;
+                    case "regrade_toposolid":
+                        result = RegradeToposolid(parameters);
+                        break;
+                    case "repair_batch":
+                        result = RepairBatch(parameters);
+                        break;
+                    case "steel_tools":
+                        result = SteelTools(parameters);
+                        break;
+                    case "get_warnings_full":
+                        result = GetWarningsFull(parameters);
+                        break;
+                    case "get_walls_full":
+                        result = GetWallsFull(parameters);
+                        break;
+                    case "curtain_mullions":
+                        result = CurtainMullions(parameters);
+                        break;
+                    case "place_hosted_family":
+                        result = PlaceHostedFamily(parameters);
+                        break;
+                    case "list_family_symbols_ex":
+                        result = ListFamilySymbolsEx(parameters);
                         break;
 
                     // === 圖紙/視埠管理（劉可 PR#30 bundle①）===

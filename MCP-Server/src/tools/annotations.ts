@@ -81,6 +81,13 @@ export const DESTRUCTIVE_NAMES: Set<string> = new Set([
     // generate_egress_sheet_note 刪除圖紙上含特定關鍵字的既有 TextNote。
     "audit_room_egress",
     "generate_egress_sheet_note",
+    // 自訂指令：handler 會刪除既有元素（被取代的樓板、管件、接頭，或清單指定的元素）。
+    "repair_batch",
+    "subtract_floors",
+    "build_graded_floors",
+    "steel_tools",
+    "connect_mep_fittings",
+    "slope_pipe_networks",
 ]);
 
 type ClassificationHints = Pick<ToolAnnotations, "readOnlyHint" | "destructiveHint"> & {

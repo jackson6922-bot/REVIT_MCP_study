@@ -43,7 +43,7 @@ CATEGORIES = [
     ("D", "MEP 與碰撞",
      "風管系統、空間代表點、套管開孔、CSA 干涉、梁下淨高與管線淨距檢討。",
      "風管系統、空間代表點、套管開孔、CSA 干涉；也含模型檢討工具組（梁下淨高、管線淨距、模型快照與警告、安全批次編輯）。",
-     ["clash-tools", "mep-tools", "model-review-tools"]),
+     ["clash-tools", "mep-create-tools", "mep-tools", "model-review-tools"]),
     ("E", "法規檢核",
      "排煙、偵煙、樓梯——有法源、有判準的檢查。",
      "排煙、偵煙、樓梯——有法源、有判準的檢查。",

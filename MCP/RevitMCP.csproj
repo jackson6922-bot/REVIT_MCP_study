@@ -22,6 +22,20 @@
     <PackageReference Include="ClosedXML" Version="0.102.3" />
   </ItemGroup>
 
+  <!-- Advance Steel（鋼構細部：螺栓/板/銲道）API：僅在本機裝有對應 Revit 版本時編入，不複製到輸出 -->
+  <PropertyGroup>
+    <SteelApiDir>C:\Program Files\Autodesk\Revit $(RevitVersion)\AddIns\SteelConnections\</SteelApiDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="Exists('$(SteelApiDir)ASObjectsMgd.dll') And Exists('$(SteelApiDir)Autodesk.SteelConnectionsDB.dll')">
+    <DefineConstants>$(DefineConstants);STEELAPI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(SteelApiDir)ASObjectsMgd.dll') And Exists('$(SteelApiDir)Autodesk.SteelConnectionsDB.dll')">
+    <Reference Include="ASObjectsMgd"><HintPath>$(SteelApiDir)ASObjectsMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ASGeometryMgd"><HintPath>$(SteelApiDir)ASGeometryMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ASCADLinkMgd"><HintPath>$(SteelApiDir)ASCADLinkMgd.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Autodesk.SteelConnectionsDB"><HintPath>$(SteelApiDir)Autodesk.SteelConnectionsDB.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
   <ItemGroup>
     <Resource Include="Resources\icon-32-on.png" />
     <Resource Include="Resources\icon-32-off.png" />
