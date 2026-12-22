@@ -490,10 +490,17 @@ namespace RevitMCP.Core
                 if (opened != null && opened.Equals(doc)) throw new Exception("來源檔就是目前的文件，不需要匯入");
                 Document src = opened ?? _uiApp.Application.OpenDocumentFile(full);
                 List<object> added;
+                List<string> skipped;
                 try
                 {
-                    var ids = all(src).Select(m => m.Id).ToList();
-                    if (ids.Count == 0) return new { dryRun, imported = 0, note = "來源沒有豎框類型" };
+                    var srcTypes = all(src);
+                    if (srcTypes.Count == 0) return new { dryRun, imported = 0, note = "來源沒有豎框類型" };
+                    // Revit 直接複製類型時，遇到同名不會套用 UseDestinationTypes，而是把複製進來的類型改名（加「 2」），所以先排除目前文件已有的同名類型。
+                    Func<MullionType, string> key = m => m.FamilyName + ":" + m.Name;
+                    var existing = new HashSet<string>(all(doc).Select(key), StringComparer.OrdinalIgnoreCase);
+                    skipped = srcTypes.Where(m => existing.Contains(key(m))).Select(key).ToList();
+                    var ids = srcTypes.Where(m => !existing.Contains(key(m))).Select(m => m.Id).ToList();
+                    if (ids.Count == 0) return new { dryRun, imported = 0, added = new List<object>(), skipped, note = "來源的豎框類型目前文件都已有同名類型", types = all(doc).Select(row).ToList() };
                     using (var t = new Transaction(doc, "匯入豎框類型"))
                     {
                         t.Start(); quiet(t);
@@ -507,7 +514,7 @@ namespace RevitMCP.Core
                     }
                 }
                 finally { if (opened == null) src.Close(false); }
-                return new { dryRun, imported = added.Count, added, types = all(doc).Select(row).ToList() };
+                return new { dryRun, imported = added.Count, added, skipped, types = all(doc).Select(row).ToList() };
             }
             using (var t = new Transaction(doc, "帷幕豎框 " + act))
             {
