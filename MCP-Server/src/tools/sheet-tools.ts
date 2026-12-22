@@ -48,7 +48,7 @@ export const sheetTools: Tool[] = [
     },
     {
         name: "curtain_mullions",
-        description: "帷幕豎框：list/import/duplicate/set_wall_types/count/dump/add_on_grids",
+        description: "帷幕豎框：list/import/duplicate/set_wall_types/count/dump/add_on_grids。寫入類 action（import/duplicate/set_wall_types/add_on_grids）預設直接寫入，dryRun:true 只預覽後回滾",
         inputSchema: { type: "object", properties: { action: { type: "string" }, sourcePath: { type: "string" }, items: { type: "array", items: { type: "object" } }, wallTypeId: { type: "number" }, wallIds: { type: "array", items: { type: "number" } }, typeId: { type: "number" }, dryRun: { type: "boolean" } } },
     },
     {

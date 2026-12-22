@@ -483,21 +483,31 @@ namespace RevitMCP.Core
             if (act == "import")
             {
                 string path = parameters["sourcePath"].Value<string>();
-                Document src = _uiApp.Application.OpenDocumentFile(path);
+                bool dryRun = parameters["dryRun"]?.Value<bool>() ?? false;
+                // 來源若已開啟，OpenDocumentFile 會傳回同一份文件；直接沿用且不關閉，以免丟掉使用者未存檔的修改。
+                string full = System.IO.Path.GetFullPath(path);
+                Document opened = _uiApp.Application.Documents.Cast<Document>().FirstOrDefault(d => string.Equals(d.PathName, full, StringComparison.OrdinalIgnoreCase));
+                if (opened != null && opened.Equals(doc)) throw new Exception("來源檔就是目前的文件，不需要匯入");
+                Document src = opened ?? _uiApp.Application.OpenDocumentFile(full);
+                List<object> added;
                 try
                 {
                     var ids = all(src).Select(m => m.Id).ToList();
-                    if (ids.Count == 0) return new { imported = 0, note = "來源沒有豎框類型" };
+                    if (ids.Count == 0) return new { dryRun, imported = 0, note = "來源沒有豎框類型" };
                     using (var t = new Transaction(doc, "匯入豎框類型"))
                     {
                         t.Start(); quiet(t);
+                        var before = new HashSet<ElementId>(all(doc).Select(m => m.Id));
                         var opt = new CopyPasteOptions(); opt.SetDuplicateTypeNamesHandler(new RepairUseDestination());
                         ElementTransformUtils.CopyElements(src, ids, doc, Transform.Identity, opt);
-                        if (t.Commit() != TransactionStatus.Committed) throw new Exception(string.Join(" / ", fp.Errors));
+                        doc.Regenerate();
+                        added = all(doc).Where(m => !before.Contains(m.Id)).Select(row).ToList();
+                        if (dryRun) t.RollBack();
+                        else if (t.Commit() != TransactionStatus.Committed) throw new Exception(string.Join(" / ", fp.Errors));
                     }
                 }
-                finally { src.Close(false); }
-                return new { types = all(doc).Select(row).ToList() };
+                finally { if (opened == null) src.Close(false); }
+                return new { dryRun, imported = added.Count, added, types = all(doc).Select(row).ToList() };
             }
             using (var t = new Transaction(doc, "帷幕豎框 " + act))
             {
