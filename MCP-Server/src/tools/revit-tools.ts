@@ -12,6 +12,7 @@ import { RevitSocketClient } from "../socket.js";
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { registerRevitTools as registerProfileTools } from "./index.js";
 import { executeLinkDisplayCopy } from "./link-display-copy.js";
+import { resolveBatchDataFile } from "./batch-data-file.js";
 
 /**
  * 依 Profile 註冊工具（實際 Profile 篩選邏輯在 index.ts）
@@ -33,7 +34,7 @@ export function commandTimeoutMs(commandName: string): number {
 
     // 全模型檢討（含連結模型逐點射線 / 逐段實體過濾）與影像輸出在大型專案可能超過 120 秒；
     // 逾時後 Revit 仍會繼續跑，重跑會重複放標記，所以給 300 秒。
-    const LONG_RUNNING_COMMANDS = new Set(["check_beam_clear_height", "check_mep_spacing", "check_area_calculation", "update_area_formulas", "update_area_cut_lines", "export_view_image", "batch_modify_elements", "create_wall_outline_area", "adjust_wall_tops_to_structure", "create_beams_between_columns", "create_floors_from_beams", "audit_room_egress", "relink_material_images", "join_geometry_batch", "place_views_on_sheets", "create_structural_beams", "create_floor_with_openings", "create_ceiling_plans", "modify_schedule_definition", "load_family_file", "place_hosted_family", "edit_floor_shape", "create_mep_curves", "create_box_elements", "duplicate_family_symbol", "place_family_instances", "save_document", "set_routing_preferences", "change_mep_curve_type", "connect_mep_fittings", "adopt_mep_sizes", "slope_pipe_networks", "connect_risers", "place_on_level_plane", "connect_fixtures", "repair_batch", "get_floor_loops", "build_graded_floors", "get_toposolid_mesh", "regrade_toposolid", "subtract_floors", "get_warnings_full", "get_walls_full", "curtain_mullions"]);
+    const LONG_RUNNING_COMMANDS = new Set(["create_floors_batch", "create_walls_batch", "create_beams_batch", "check_beam_clear_height", "check_mep_spacing", "check_area_calculation", "update_area_formulas", "update_area_cut_lines", "export_view_image", "batch_modify_elements", "create_wall_outline_area", "adjust_wall_tops_to_structure", "create_beams_between_columns", "create_floors_from_beams", "audit_room_egress", "relink_material_images", "join_geometry_batch", "place_views_on_sheets", "create_structural_beams", "create_floor_with_openings", "create_ceiling_plans", "modify_schedule_definition", "load_family_file", "place_hosted_family", "edit_floor_shape", "create_mep_curves", "create_box_elements", "duplicate_family_symbol", "place_family_instances", "save_document", "set_routing_preferences", "change_mep_curve_type", "connect_mep_fittings", "adopt_mep_sizes", "slope_pipe_networks", "connect_risers", "place_on_level_plane", "connect_fixtures", "repair_batch", "get_floor_loops", "build_graded_floors", "get_toposolid_mesh", "regrade_toposolid", "subtract_floors", "get_warnings_full", "get_walls_full", "curtain_mullions"]);
 
     // 互動點選：停在 Revit 等使用者切視窗、點選，時間由人決定，給 300 秒（pick-tools.ts）。
     const INTERACTIVE_COMMANDS = new Set(["pick_points", "pick_elements"]);
@@ -62,7 +63,7 @@ export async function executeRevitTool(
     const timeoutMs = commandTimeoutMs(commandName);
 
     // 發送命令到 Revit
-    const response = await client.sendCommand(commandName, args, timeoutMs);
+    const response = await client.sendCommand(commandName, resolveBatchDataFile(toolName, args), timeoutMs);
 
     if (!response.success) {
         throw new Error(response.error || "命令執行失敗");

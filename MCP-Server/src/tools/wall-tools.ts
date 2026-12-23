@@ -38,6 +38,81 @@ export const wallTools: Tool[] = [
         },
     },
     {
+        name: "create_floors_batch",
+        description: "批次建立樓板，支援開孔（中庭、電梯、樓梯）。座標為公釐。整批同一交易，任一筆失敗即全部回滾；回傳每片面積供核對。此操作會修改 Revit 模型。",
+        inputSchema: {
+            type: "object",
+            properties: {
+                dataFile: { type: "string", description: "JSON 資料檔絕對路徑，內容為 {\"floors\":[...]}，與 floors 二擇一；筆數多時優先使用" },
+                floors: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                        properties: {
+                            points: { type: "array", description: "外邊界點", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } },
+                            holes: { type: "array", description: "開孔邊界（選填，每個孔為點陣列；不可相交或碰到外邊界）", items: { type: "array", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] } } },
+                            levelName: { type: "string", description: "樓層完整名稱" },
+                            floorType: { type: "string", description: "樓板類型完整名稱" },
+                            offset: { type: "number", description: "自樓層的高度偏移（公釐，預設 0）" },
+                        },
+                        required: ["points", "levelName", "floorType"],
+                    },
+                },
+            },
+        },
+    },
+    {
+        name: "create_walls_batch",
+        description: "批次建立直線牆（中心線定位，公釐）。topLevelName 與 height 二擇一。整批同一交易，任一筆失敗即全部回滾。此操作會修改 Revit 模型。",
+        inputSchema: {
+            type: "object",
+            properties: {
+                dataFile: { type: "string", description: "JSON 資料檔絕對路徑，內容為 {\"walls\":[...]}，與 walls 二擇一；筆數多時優先使用" },
+                walls: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                        properties: {
+                            startX: { type: "number" }, startY: { type: "number" }, endX: { type: "number" }, endY: { type: "number" },
+                            levelName: { type: "string", description: "基準樓層完整名稱" },
+                            topLevelName: { type: "string", description: "頂部約束樓層（選填）" },
+                            height: { type: "number", description: "未指定 topLevelName 時的牆高" },
+                            wallType: { type: "string", description: "基本牆類型完整名稱" },
+                            structural: { type: "boolean", description: "是否為結構牆（預設 false）" },
+                        },
+                        required: ["startX", "startY", "endX", "endY", "levelName", "wallType"],
+                    },
+                },
+            },
+        },
+    },
+    {
+        name: "create_beams_batch",
+        description: "批次建立矩形混凝土樑（中心線，公釐），樑頂對齊樓層標高加 topOffset。專案沒有族群時由 familyPath 載入；依寬深自動複製類型（類型參數 b / h）。整批同一交易，任一筆失敗即全部回滾。此操作會修改 Revit 模型。",
+        inputSchema: {
+            type: "object",
+            properties: {
+                familyName: { type: "string", description: "族群名稱（省略時取 familyPath 檔名）" },
+                familyPath: { type: "string", description: "族群 .rfa 完整路徑（專案尚未載入時必填）" },
+                dataFile: { type: "string", description: "JSON 資料檔絕對路徑，內容為 {\"beams\":[...]}，與 beams 二擇一；筆數多時優先使用" },
+                beams: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                        properties: {
+                            startX: { type: "number" }, startY: { type: "number" }, endX: { type: "number" }, endY: { type: "number" },
+                            levelName: { type: "string", description: "樓層完整名稱" },
+                            width: { type: "number", description: "樑寬 b" }, depth: { type: "number", description: "樑深 h" },
+                            topOffset: { type: "number", description: "樑頂相對樓層的偏移（預設 0）" },
+                            mark: { type: "string", description: "圖面樑編號，寫入備註（選填）" },
+                        },
+                        required: ["startX", "startY", "endX", "endY", "levelName", "width", "depth"],
+                    },
+                },
+            },
+        },
+    },
+    {
         name: "create_door",
         description: "在指定的牆上建立門。可指定 sourceElementId 來複製現有門的類型、instance 參數與 facing/hand 朝向。",
         inputSchema: {

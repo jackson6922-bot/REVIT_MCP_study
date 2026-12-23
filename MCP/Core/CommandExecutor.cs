@@ -1024,6 +1024,17 @@ namespace RevitMCP.Core
                         result = CreateLevel(parameters);
                         break;
 
+                    // === 結構批次建立 ===
+                    case "create_floors_batch":
+                        result = CreateFloorsBatch(parameters);
+                        break;
+                    case "create_walls_batch":
+                        result = CreateWallsBatch(parameters);
+                        break;
+                    case "create_beams_batch":
+                        result = CreateBeamsBatch(parameters);
+                        break;
+
                     // === DWG 圖層批次建柱模組 ===
                     case "get_dwg_column_layers":
                         result = DwgColumnExecutor.GetDwgColumnLayers(_uiApp.ActiveUIDocument.Document);

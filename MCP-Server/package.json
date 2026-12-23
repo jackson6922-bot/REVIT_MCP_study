@@ -25,6 +25,7 @@
   "scripts": {
     "build": "tsc && node scripts/build-apps.mjs",
     "test:opening-candidate-contract": "node scripts/test-opening-candidate-contract.mjs",
+    "test:batch-data-file": "node scripts/test-batch-data-file.mjs",
     "test:pick-tools-contract": "node scripts/test-pick-tools-contract.mjs",
     "test:wall-outline-contract": "node scripts/test-wall-outline-contract.mjs",
     "test:batch-replace-text-contract": "node scripts/test-batch-replace-text-contract.mjs",
