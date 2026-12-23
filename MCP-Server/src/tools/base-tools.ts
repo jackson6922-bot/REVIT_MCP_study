@@ -57,6 +57,39 @@ export const baseTools: Tool[] = [
         },
     },
     {
+        name: "get_project_position",
+        description: "唯讀：讀取指定點（公釐，省略 = 內部原點）在作用中專案位置（共用座標）下的東西向、南北向、高程（公尺）與真北角（度）。用於驗證 TWD97 等共用座標是否寫入正確。",
+        inputSchema: {
+            type: "object",
+            properties: {
+                point: {
+                    type: "object",
+                    description: "查詢點（公釐，模型內部座標）。省略則為內部原點 (0,0,0)。",
+                    properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } },
+                },
+            },
+        },
+    },
+    {
+        name: "set_project_position",
+        description: "設定指定點（公釐，省略 = 內部原點）的共用座標，等同 Revit「管理 → 座標 → 指定點座標」（ProjectLocation.SetProjectPosition）。可寫入 TWD97 等大座標，不移動任何模型元素。elevationM、angleDeg 省略時沿用目前值。警告會記錄並略過，錯誤則整筆回滾。回傳 Before / After（After 為提交後讀回的值）。此操作會修改 Revit 模型。",
+        inputSchema: {
+            type: "object",
+            properties: {
+                eastWestM: { type: "number", description: "東西向座標（公尺），例如 TWD97 E 176022.8" },
+                northSouthM: { type: "number", description: "南北向座標（公尺），例如 TWD97 N 2557834.5" },
+                elevationM: { type: "number", description: "高程（公尺，選填；省略沿用目前值）" },
+                angleDeg: { type: "number", description: "真北角（度，選填；省略沿用目前值）。正負號方向依 Revit ProjectPosition.Angle 定義，建議省略以沿用已核對過的值。" },
+                point: {
+                    type: "object",
+                    description: "指定座標的點（公釐，模型內部座標）。省略則為內部原點 (0,0,0)。",
+                    properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" } },
+                },
+            },
+            required: ["eastWestM", "northSouthM"],
+        },
+    },
+    {
         name: "get_element_info",
         description: "取得指定元素的詳細資訊，包括參數、幾何資訊等。",
         inputSchema: {

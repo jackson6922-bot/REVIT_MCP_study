@@ -1024,6 +1024,14 @@ namespace RevitMCP.Core
                         result = CreateLevel(parameters);
                         break;
 
+                    // === 共用座標 ===
+                    case "get_project_position":
+                        result = GetProjectPosition(parameters);
+                        break;
+                    case "set_project_position":
+                        result = SetProjectPosition(parameters);
+                        break;
+
                     // === 結構批次建立 ===
                     case "create_floors_batch":
                         result = CreateFloorsBatch(parameters);

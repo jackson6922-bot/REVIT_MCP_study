@@ -48,30 +48,6 @@ namespace RevitMCP.Core
             return loop;
         }
 
-        /// <summary>記錄所有訊息；警告略過，錯誤則回滾整筆交易。</summary>
-        private sealed class SbFailureCollector : IFailuresPreprocessor
-        {
-            private readonly List<string> _messages;
-
-            public SbFailureCollector(List<string> messages)
-            {
-                _messages = messages;
-            }
-
-            public FailureProcessingResult PreprocessFailures(FailuresAccessor failuresAccessor)
-            {
-                bool hasError = false;
-                foreach (FailureMessageAccessor f in failuresAccessor.GetFailureMessages())
-                {
-                    FailureSeverity severity = f.GetSeverity();
-                    _messages.Add($"{severity}: {f.GetDescriptionText()}");
-                    if (severity == FailureSeverity.Warning) failuresAccessor.DeleteWarning(f);
-                    else hasError = true;
-                }
-                return hasError ? FailureProcessingResult.ProceedWithRollBack : FailureProcessingResult.Continue;
-            }
-        }
-
         /// <summary>整批同一交易：任一筆失敗即全部回滾。警告記錄後略過。</summary>
         private static List<string> SbRun(Document doc, string name, Action body)
         {
@@ -80,7 +56,7 @@ namespace RevitMCP.Core
             {
                 trans.Start();
                 var options = trans.GetFailureHandlingOptions();
-                options.SetFailuresPreprocessor(new SbFailureCollector(messages));
+                options.SetFailuresPreprocessor(new ProjectPositionFailureCollector(messages));
                 options.SetClearAfterRollback(true);
                 trans.SetFailureHandlingOptions(options);
                 body();
