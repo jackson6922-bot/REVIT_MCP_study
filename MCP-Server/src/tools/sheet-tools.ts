@@ -28,7 +28,7 @@ export const sheetTools: Tool[] = [
     },
     {
         name: "repair_batch",
-        description: "模型修補：groups:[{name,ops:[...]}]，每組整組成敗，錯誤自動回滾，未列入刪除清單的門窗牆消失即回滾。op: set_wall_curve/create_wall/place_door/move/change_type/flip/set/delete/join/unjoin。預設 dryRun。",
+        description: "模型修補：groups:[{name,ops:[...]}]，每組整組成敗，錯誤自動回滾，未列入刪除清單的門窗牆消失即回滾。op: set_wall_curve/create_wall/place_door/move/change_type/flip/set/delete/join/unjoin/list_stairs_types/create_stairs。create_stairs（mm）：{baseLevel, topLevel, type?, risers?, tread?, runs:[{start:[x,y], end:[x,y], width?, z?, justify?}], landings?:[{auto:[i,j]}|{loop:[[x,y],...], z}], railingType?, comments?}，回傳各梯段級數與高程。預設 dryRun。",
         inputSchema: { type: "object", properties: { groups: { type: "array", items: { type: "object" } }, dryRun: { type: "boolean" } } },
     },
     {

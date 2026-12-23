@@ -65,6 +65,8 @@ namespace RevitMCP.Core
                     {
                         foreach (JToken op in (JArray)g["ops"])
                         {
+                            // 樓梯編輯範圍（StairsEditScope）不能在已開啟的交易內啟動，自行管理交易
+                            if (op["op"]?.Value<string>() == "create_stairs") { log.Add(RepairCreateStairs(doc, op, keys)); continue; }
                             var fp = new RollbackOnError();
                             using (var t = new Transaction(doc, "修補 " + op["op"]))
                             {
@@ -278,6 +280,16 @@ namespace RevitMCP.Core
                     var syms = new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_StairsRailingBaluster).Cast<FamilySymbol>().Select(x => new { id = (long)x.Id.GetIdValue(), n = x.FamilyName + " : " + x.Name }).ToList();
                     var tops = new FilteredElementCollector(doc).OfClass(typeof(TopRailType)).Cast<ElementType>().Select(x => new { id = (long)x.Id.GetIdValue(), n = x.Name }).ToList();
                     return new { kind, types = l, balusters = syms, topRails = tops };
+                }
+                case "list_stairs_types":
+                {
+                    var l = new FilteredElementCollector(doc).OfClass(typeof(StairsType)).Cast<StairsType>().Select(x => new
+                    {
+                        id = (long)x.Id.GetIdValue(), x.Name,
+                        maxRiser = Math.Round(x.MaxRiserHeight * 304.8, 1), minTread = Math.Round(x.MinTreadDepth * 304.8, 1), minWidth = Math.Round(x.MinRunWidth * 304.8, 1),
+                        runType = doc.GetElement(x.RunType)?.Name, landingType = doc.GetElement(x.LandingType)?.Name
+                    }).ToList();
+                    return new { kind, types = l };
                 }
                 case "dup_railing_type":
                 {
@@ -760,6 +772,114 @@ namespace RevitMCP.Core
                 }
             }
             return new { dryRun, results, warnings = doc.GetWarnings().Count };
+        }
+
+        /// <summary>
+        /// repair_batch op "create_stairs"（單位 mm）：
+        /// { baseLevel, topLevel, baseOffset?, topOffset?, type?, risers?, tread?, comments?, key?,
+        ///   runs:[{start:[x,y], end:[x,y], width?, z?, justify?: left|center|right}],
+        ///   landings?:[{auto:[i,j]} | {loop:[[x,y],...], z}],
+        ///   railingType?, railingPosition?: treads|stringer }
+        /// 梯段 z、平台 z 與回傳的梯段／平台高程都相對樓梯底（樓梯本身 baseElev 為絕對）；梯段 z 未給時接前一跑頂。
+        /// 在 TransactionGroup 內執行，dryRun 時隨整組回滾。
+        /// </summary>
+        private object RepairCreateStairs(Document doc, JToken op, Dictionary<string, ElementId> keys)
+        {
+            var baseLv = FindLevelExact(doc, op["baseLevel"].Value<string>()) ?? throw new Exception("找不到底部樓層 " + op["baseLevel"]);
+            var topLv = FindLevelExact(doc, op["topLevel"].Value<string>()) ?? throw new Exception("找不到頂部樓層 " + op["topLevel"]);
+            var runsIn = op["runs"] as JArray ?? throw new Exception("create_stairs 需要 runs");
+            ElementId typeId = null;
+            if (op["type"] != null)
+                typeId = new FilteredElementCollector(doc).OfClass(typeof(StairsType)).FirstOrDefault(x => x.Name == op["type"].Value<string>())?.Id ?? throw new Exception("找不到樓梯類型 " + op["type"]);
+            ElementId railTypeId = null;
+            if (op["railingType"] != null)
+                railTypeId = new FilteredElementCollector(doc).OfClass(typeof(RailingType)).FirstOrDefault(x => x.Name == op["railingType"].Value<string>())?.Id ?? throw new Exception("找不到欄杆類型 " + op["railingType"]);
+
+            ElementId stairsId;
+            var runIds = new List<ElementId>();
+            var landingIds = new List<ElementId>();
+            var fpScope = new RollbackOnError();
+            using (var scope = new StairsEditScope(doc, "建立樓梯"))
+            {
+                stairsId = scope.Start(baseLv.Id, topLv.Id);
+                using (var t = new Transaction(doc, "樓梯梯段與平台"))
+                {
+                    var fp = new RollbackOnError();
+                    t.Start();
+                    var o = t.GetFailureHandlingOptions(); o.SetFailuresPreprocessor(fp); o.SetForcedModalHandling(false); o.SetClearAfterRollback(true); t.SetFailureHandlingOptions(o);
+                    var st = doc.GetElement(stairsId) as Stairs ?? throw new Exception("樓梯建立失敗");
+                    if (typeId != null) st.ChangeTypeId(typeId);
+                    if (op["baseOffset"] != null) st.get_Parameter(BuiltInParameter.STAIRS_BASE_OFFSET)?.Set(op["baseOffset"].Value<double>() / 304.8);
+                    if (op["topOffset"] != null) st.get_Parameter(BuiltInParameter.STAIRS_TOP_OFFSET)?.Set(op["topOffset"].Value<double>() / 304.8);
+                    if (op["risers"] != null) st.DesiredRisersNumber = op["risers"].Value<int>();
+                    if (op["tread"] != null) st.ActualTreadDepth = op["tread"].Value<double>() / 304.8;
+                    if (op["comments"] != null) st.get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.Set(op["comments"].Value<string>());
+                    doc.Regenerate();
+                    double z = st.BaseElevation;
+                    foreach (JToken r in runsIn)
+                    {
+                        if (r["z"] != null) z = st.BaseElevation + r["z"].Value<double>() / 304.8;
+                        XYZ a = Mm(r["start"]), b = Mm(r["end"]);
+                        var just = (r["justify"]?.Value<string>() ?? "center").ToLowerInvariant();
+                        var j = just == "left" ? StairsRunJustification.Left : just == "right" ? StairsRunJustification.Right : StairsRunJustification.Center;
+                        var run = StairsRun.CreateStraightRun(doc, stairsId, Line.CreateBound(new XYZ(a.X, a.Y, z), new XYZ(b.X, b.Y, z)), j);
+                        if (r["width"] != null) run.ActualRunWidth = r["width"].Value<double>() / 304.8;
+                        doc.Regenerate();
+                        runIds.Add(run.Id);
+                        // run.TopElevation 是相對樓梯底的高程；梯段路徑 Z 要用絕對值
+                        z = st.BaseElevation + run.TopElevation;
+                    }
+                    if (op["landings"] is JArray lands)
+                        foreach (JToken l in lands)
+                        {
+                            if (l["auto"] is JArray pair)
+                                landingIds.AddRange(StairsLanding.CreateAutomaticLanding(doc, runIds[pair[0].Value<int>()], runIds[pair[1].Value<int>()]));
+                            else
+                            {
+                                var pts = ((JArray)l["loop"]).Select(Mm).ToList();
+                                double lzRel = l["z"].Value<double>() / 304.8, lz = st.BaseElevation + lzRel;
+                                var loop = new CurveLoop();
+                                for (int i = 0; i < pts.Count; i++) loop.Append(Line.CreateBound(new XYZ(pts[i].X, pts[i].Y, lz), new XYZ(pts[(i + 1) % pts.Count].X, pts[(i + 1) % pts.Count].Y, lz)));
+                                // 平台高程參數與 StairsLanding.BaseElevation 同為相對樓梯底
+                                landingIds.Add(StairsLanding.CreateSketchedLanding(doc, stairsId, loop, lzRel).Id);
+                            }
+                            doc.Regenerate();
+                        }
+                    if (t.Commit() != TransactionStatus.Committed) throw new Exception("create_stairs: " + string.Join(" / ", fp.Errors));
+                }
+                scope.Commit(fpScope);
+            }
+            if (fpScope.Errors.Count > 0 || !(doc.GetElement(stairsId) is Stairs stairs)) throw new Exception("create_stairs 提交失敗: " + string.Join(" / ", fpScope.Errors));
+
+            // Revit 提交樓梯時會依預設自動產生欄杆；有指定 railingType 就改其類型，沒有自動欄杆才新建
+            var railIds = stairs.GetAssociatedRailings().ToList();
+            if (railTypeId != null)
+                using (var t2 = new Transaction(doc, "樓梯欄杆"))
+                {
+                    var fp2 = new RollbackOnError();
+                    t2.Start();
+                    var o2 = t2.GetFailureHandlingOptions(); o2.SetFailuresPreprocessor(fp2); o2.SetForcedModalHandling(false); o2.SetClearAfterRollback(true); t2.SetFailureHandlingOptions(o2);
+                    if (railIds.Count > 0) foreach (var rid in railIds) doc.GetElement(rid).ChangeTypeId(railTypeId);
+                    else
+                    {
+                        var pos = (op["railingPosition"]?.Value<string>() ?? "treads") == "stringer" ? RailingPlacementPosition.Stringer : RailingPlacementPosition.Treads;
+                        railIds.AddRange(Railing.Create(doc, stairsId, railTypeId, pos));
+                    }
+                    if (t2.Commit() != TransactionStatus.Committed) throw new Exception("樓梯欄杆: " + string.Join(" / ", fp2.Errors));
+                }
+            if (op["key"] != null) keys[op["key"].Value<string>()] = stairsId;
+            Func<double, double> mm = v => Math.Round(v * 304.8, 1);
+            return new
+            {
+                kind = "create_stairs",
+                id = (long)stairsId.GetIdValue(),
+                type = doc.GetElement(stairs.GetTypeId())?.Name,
+                baseElev = mm(stairs.BaseElevation), topElev = mm(stairs.TopElevation), height = mm(stairs.Height),
+                risers = stairs.ActualRisersNumber, desiredRisers = stairs.DesiredRisersNumber, riser = mm(stairs.ActualRiserHeight), tread = mm(stairs.ActualTreadDepth),
+                runs = runIds.Select(i => doc.GetElement(i) as StairsRun).Select(r => new { id = (long)r.Id.GetIdValue(), risers = r.ActualRisersNumber, treads = r.ActualTreadsNumber, width = mm(r.ActualRunWidth), baseElev = mm(r.BaseElevation), topElev = mm(r.TopElevation) }).ToList(),
+                landings = landingIds.Select(i => doc.GetElement(i) as StairsLanding).Select(l => new { id = (long)l.Id.GetIdValue(), elev = mm(l.BaseElevation) }).ToList(),
+                railings = railIds.Select(i => (long)i.GetIdValue()).ToList()
+            };
         }
 
         #endregion
