@@ -334,6 +334,29 @@ namespace RevitMCP.Core
                     }
                     return new { kind, l };
                 }
+                case "railing_info":
+                {
+                    // 唯讀：欄杆宿主、是否為系統預設路徑、路徑各段端點（mm，含 z）與外框
+                    var l = new List<object>(); Func<double, double> mm = v => Math.Round(v * 304.8);
+                    foreach (JToken x in (JArray)op["ids"])
+                    {
+                        var r = doc.GetElement(RepairId(x)) as Railing; if (r == null) continue; var bb = r.get_BoundingBox(null);
+                        var path = r.GetPath().Select(c => new[] { new[] { mm(c.GetEndPoint(0).X), mm(c.GetEndPoint(0).Y), mm(c.GetEndPoint(0).Z) }, new[] { mm(c.GetEndPoint(1).X), mm(c.GetEndPoint(1).Y), mm(c.GetEndPoint(1).Z) } }).ToList();
+                        l.Add(new { id = (long)r.Id.GetIdValue(), host = r.HasHost ? (long)r.HostId.GetIdValue() : 0L, isDefault = r.HasHost && r.IsDefault, canReset = r.HasHost && r.CanReset, flipped = r.Flipped, type = doc.GetElement(r.GetTypeId())?.Name, path, min = bb == null ? null : new[] { mm(bb.Min.X), mm(bb.Min.Y), mm(bb.Min.Z) }, max = bb == null ? null : new[] { mm(bb.Max.X), mm(bb.Max.Y), mm(bb.Max.Z) } });
+                    }
+                    return new { kind, l };
+                }
+                case "reset_railing":
+                {
+                    // 樓梯／坡道上的欄杆重設回系統依宿主產生的預設路徑
+                    var r = doc.GetElement(RepairRef(op["id"], keys)) as Railing ?? throw new Exception("不是欄杆");
+                    if (!r.HasHost || !r.CanReset) throw new Exception("欄杆沒有宿主或不能重設（CanReset=false）");
+                    Func<double, double> mm = v => Math.Round(v * 304.8);
+                    var b0 = r.get_BoundingBox(null); bool def0 = r.IsDefault;
+                    r.Reset(); doc.Regenerate();
+                    var b1 = r.get_BoundingBox(null);
+                    return new { kind, id = (long)r.Id.GetIdValue(), host = (long)r.HostId.GetIdValue(), wasDefault = def0, isDefault = r.IsDefault, before = new[] { mm(b0.Min.Z), mm(b0.Max.Z) }, after = new[] { mm(b1.Min.Z), mm(b1.Max.Z) }, minXY = new[] { mm(b1.Min.X), mm(b1.Min.Y) }, maxXY = new[] { mm(b1.Max.X), mm(b1.Max.Y) } };
+                }
                 case "create_railing":
                 {
                     var lv = FindLevelExact(doc, op["level"].Value<string>()) ?? throw new Exception("找不到樓層");

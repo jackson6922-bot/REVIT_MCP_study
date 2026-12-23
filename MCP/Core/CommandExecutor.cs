@@ -2909,7 +2909,8 @@ namespace RevitMCP.Core
             // 支援多個 ID
             if (parameters.ContainsKey("elementIds"))
             {
-                var ids = parameters["elementIds"].Values<int>();
+                // 以 IdType 解析（Revit 2025+ 為 Int64）；原本用 int，ID 超過 Int32 上限時會溢位
+                var ids = parameters["elementIds"].Values<IdType>();
                 foreach (var id in ids)
                 {
                     if (id > 0) elementIds.Add(new ElementId(id));
